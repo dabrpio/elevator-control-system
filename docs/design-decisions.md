@@ -73,8 +73,8 @@ classDiagram
 ### Core Types
 
 ```ts
-export type CallDirection = "UP" | "DOWN";
-export type Direction = CallDirection | "IDLE";
+export type CallDirection = 'UP' | 'DOWN';
+export type Direction = CallDirection | 'IDLE';
 
 export interface FloorRange {
   readonly minFloor: number;
@@ -82,13 +82,13 @@ export interface FloorRange {
 }
 
 export interface HallCall {
-  readonly type: "HALL";
+  readonly type: 'HALL';
   readonly floor: number;
   readonly direction: CallDirection;
 }
 
 export interface DestinationRequest {
-  readonly type: "DESTINATION";
+  readonly type: 'DESTINATION';
   readonly floor: number;
 }
 

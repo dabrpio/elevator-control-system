@@ -77,3 +77,29 @@ Entries are added only for significant tasks or milestones (not trivial fixes or
   - User directed recording v1 simplicity trade-offs explicitly and dropping `hasHallCall` to keep `Elevator`'s public interface minimal.
 - **Verification:**
   - Cross-model static review and manual step-by-step trace of all scenarios in `docs/test-scenarios.md` against `docs/design-decisions.md`. No implementation code or automated tests run yet (`Not run`).
+
+### 3 — Project Tooling, Prettier Setup & Agent Verification Rules
+
+- **Date:** 2026-12-13
+- **Model:** Gemini 4 Neon (High)
+- **Task & Objective:** Finalize the TypeScript, pnpm, and Vitest project setup, add Prettier formatting, and update agent instructions (`AGENTS.md`, `.agents/skills/document-work/SKILL.md`) so type checking and format checking are enforced before finishing work.
+- **Proposed Approach:** Align tooling with the assignment's submission constraints (public repo, no global installs beyond a standard toolchain, single-command test execution) while keeping strict static checks in place. Key trade-offs evaluated:
+  - **Typecheck-only (`noEmit: true`) vs. compiled `dist/` build:** Because reviewers run the suite directly and may modify elevator configurations in code, emitting a compiled artifact adds friction with no runtime benefit. Pairing `noEmit: true` with `"module": "esnext"` and `"moduleResolution": "bundler"` also enables clean extensionless imports in TypeScript rather than requiring `.js` specifiers under `nodenext`.
+  - **Local `prettier` `devDependency` vs. VS Code extension only:** Relying solely on editor format-on-save keeps dependencies smaller, but cannot enforce formatting on CLI or agent-edited files. Adding `prettier` locally pins one version for both the editor extension and CLI `format:check` without requiring any global install.
+  - **Implicit vs. hardcoded commands in `AGENTS.md`:** Referencing the verification scripts defined in `package.json` avoids instructions going stale if script names change later.
+- **Decisions & Ownership:**
+  - **Agent-proposed:** Typecheck-only TypeScript config (`noEmit: true`, `esnext` + `bundler` resolution, strict compiler checks, Node types enabled); adding a `typecheck` script; comparing local Prettier vs. extension-only formatting; updating agent instructions to mandate pre-completion test, type, and format verification.
+  - **User-approved / User-made:** Initialized the TypeScript, pnpm, Vitest, and `tsx` setup; ruled out a build step based on the submission requirements; adopted the `noEmit` + `bundler` TypeScript setup; chose to install `prettier` locally with `singleQuote: true` and format existing docs; directed updating agent docs to enforce verification and reference `package.json` scripts implicitly.
+- **Issues & Incorrect Suggestions:**
+  - Initial `tsc --init` output contained `"types": []` (blocking `@types/node`), unused React JSX settings, and emit flags without an `outDir`, which would have broken Node globals and scattered compiled output beside source files; caught during config review and cleaned up.
+  - Agent's initial `AGENTS.md` edit hardcoded specific `pnpm` script names; revised to reference `package.json` scripts implicitly per user feedback.
+- **Corrections & Human Interventions:**
+  - User brought in the submission email requirements to settle the no-build (`noEmit: true`) direction.
+  - User manually edited and split-committed the base project setup (`f71f35b`), configured Prettier, and formatted `docs/design-decisions.md` and `docs/test-scenarios.md`.
+  - User questioned whether Prettier was needed as a dependency when using format-on-save, then opted for a local `devDependency` after weighing consistency across editor and agent edits.
+  - User requested an implicit reference to `package.json` scripts in `AGENTS.md`.
+- **Verification:**
+  - `pnpm exec tsc --showConfig`: passed.
+  - Dependency `engines` check confirmed Node 22 LTS, 24 LTS, and Node `v26.15.0` compatibility.
+  - `pnpm typecheck` and `pnpm format:check`: both passed across the repository.
+  - `pnpm test`: `Not run` (no test suites implemented yet).

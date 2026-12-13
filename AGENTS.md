@@ -10,6 +10,7 @@ A take-home assignment: an object-oriented elevator control system.
 - Node.js
 - pnpm
 - Vitest
+- Prettier
 - TypeScript strict mode
 
 ## Engineering principles
@@ -31,8 +32,8 @@ A take-home assignment: an object-oriented elevator control system.
 - Explain architectural decisions before making significant changes.
 - Challenge assumptions and identify potential edge cases.
 - Never silently change agreed design decisions.
-- Run relevant tests and type checking after implementation.
-- Do not claim tests pass without actually running them.
+- Before finishing a change, run the relevant verification scripts defined in `package.json` (tests, type checking, format checking) based on what changed—for example, only format checking for documentation-only edits, and all relevant checks for code or configuration changes—and fix any failing tests, type errors, formatting issues, or code quality issues.
+- Do not claim tests, type checks, or format checks pass without actually running them.
 
 ## Code quality
 
@@ -50,7 +51,7 @@ A take-home assignment: an object-oriented elevator control system.
 - Record significant architectural decisions, including alternatives considered and reasons for choosing a particular approach.
 - Document mistakes, incorrect assumptions, unnecessary abstractions, over-engineering, and how they were identified and resolved.
 - Record manual changes or human interventions explicitly described by the user.
-- Include verification results, such as tests, type checks, and code reviews.
+- Include verification results, such as tests, type checks, format checks, and code reviews.
 - Never invent information about the user's contributions, decisions, or the AI model used.
 - If information (such as the model name or prior session context) is unavailable, explicitly mark it as `Unknown` rather than guessing.
 - Present proposed log entries to the user for review before treating them as final.

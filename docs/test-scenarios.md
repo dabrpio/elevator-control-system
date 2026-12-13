@@ -147,7 +147,6 @@ Verifies domain invariants, boundary conditions, deduplication, and defensive gu
 - **When** `requestElevator(5, 'UP')` and `requestElevator(5, 'DOWN')` are both called and `step()` runs `13` times.
 - **Then** `E1` serves `(5, UP)` on step `5` while retaining `(5, DOWN)`, serves `Destination(9)` on step `9` and reverses to `'DOWN'`, and serves `(5, DOWN)` on step `13` before becoming `'IDLE'`.
 
-
 ### 3.3 Turnaround stop with waiting hall calls at the sweep end
 
 - **Given** two cases at the top of an upward sweep:
