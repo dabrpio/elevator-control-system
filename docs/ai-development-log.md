@@ -103,3 +103,23 @@ Entries are added only for significant tasks or milestones (not trivial fixes or
   - Dependency `engines` check confirmed Node 22 LTS, 24 LTS, and Node `v26.15.0` compatibility.
   - `pnpm typecheck` and `pnpm format:check`: both passed across the repository.
   - `pnpm test`: `Not run` (no test suites implemented yet).
+
+### 4 — Phased Core Implementation & Behavioral Test Suites
+
+- **Date:** 2026-12-13
+- **Model:** Gemini 4 Neon (High)
+- **Task & Objective:** Plan and implement the v1 elevator control system building on the previously committed core domain types and error classes (`src/domain/types.ts`, `src/domain/errors.ts`): routing strategies, scheduling strategies, `Elevator`, `ElevatorController`, public barrel exports (`src/index.ts`), and all three behavioral Vitest suites from `docs/test-scenarios.md`.
+- **Proposed Approach:** Dependency-ordered phased implementation (`src/routing/` → `src/scheduling/` → `src/domain/` & `src/index.ts` → `tests/` → polish/docs) following `docs/design-decisions.md` and strict `tsconfig.json` compiler rules (`verbatimModuleSyntax`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`). Alternatives evaluated included extracting a shared `src/domain/validation.ts` module vs. keeping compact validation local to preserve the agreed layout, and implementing in one pass vs. checkpointed review phases.
+- **Decisions & Ownership:**
+  - **Agent-proposed:** Keeping compact floor/boundary validation inside `Elevator` and `ElevatorController` without adding an extra `validation.ts` file; implementing building-wide hall-call deduplication via `getSnapshot().pendingRequests` (preserving `Elevator`'s minimal interface); adding defensive guards (rejecting blank elevator IDs, non-integer `FloorRange`/`initialFloor`, empty elevator lists in scheduling strategies, and unknown IDs returned by custom strategies, plus defensive copies of `FloorRange`/requests); replacing `src/index.ts` with pure barrel exports and testing through the public entry point (`../src`).
+  - **User-approved / User-made:** Approved the phased implementation plan; directed pausing at each phase for early inspection, course correction, and storytelling git commits (`d773dda`, `5418a62`, `2d57335`, `13726db`); reviewed and committed each phase manually.
+- **Issues & Incorrect Suggestions:**
+  - Phase 3 initially failed `pnpm format:check` on `src/domain/elevator.ts`; caught at the phase gate and fixed via `pnpm format` before user review.
+- **Corrections & Human Interventions:**
+  - User opted for checkpointed phases over a single-pass implementation to inspect each layer and build a clear commit history for the recruitment assignment.
+  - User managed all git commits manually.
+- **Verification:**
+  - Phase 1 (`src/routing/`): `pnpm typecheck` passed; `pnpm format:check` passed.
+  - Phase 2 (`src/scheduling/`): `pnpm typecheck` passed; `pnpm format:check` passed.
+  - Phase 3 (`src/domain/elevator.ts`, `src/domain/elevator-controller.ts`, `src/index.ts`): `pnpm typecheck` passed; `pnpm format:check` passed (after running `pnpm format` on `src/domain/elevator.ts`).
+  - Phase 4 (`tests/`): `pnpm typecheck` passed; `pnpm test` passed (3 test files, 34 tests covering Scenarios 1.1–1.9, 2.1–2.9, 3.1–3.15, and defensive strategy guards); `pnpm format:check` passed.
