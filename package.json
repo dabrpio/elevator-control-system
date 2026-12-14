@@ -1,7 +1,7 @@
 {
   "name": "elevator-controller",
   "version": "1.0.0",
-  "description": "",
+  "description": "Object-oriented elevator control system with deterministic simulation and swappable scheduling/routing strategies",
   "scripts": {
     "demo": "tsx examples/demo.ts",
     "test": "vitest run",

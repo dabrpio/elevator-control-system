@@ -242,7 +242,6 @@ Scenarios intentionally deferred from v1 and how the architecture accommodates t
 
 ---
 
-
 ## 8. Project Layout & Verification
 
 ```text
