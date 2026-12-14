@@ -56,11 +56,11 @@ export class ElevatorController {
       }
 
       if (
-        elevator.floorRange.minFloor !== minFloor ||
-        elevator.floorRange.maxFloor !== maxFloor
+        elevator.floorRange.minFloor < minFloor ||
+        elevator.floorRange.maxFloor > maxFloor
       ) {
         throw new InvalidConfigurationError(
-          `Elevator '${elevator.id}' floor range [${elevator.floorRange.minFloor}, ${elevator.floorRange.maxFloor}] does not match building range [${minFloor}, ${maxFloor}]`,
+          `Elevator '${elevator.id}' floor range [${elevator.floorRange.minFloor}, ${elevator.floorRange.maxFloor}] extends outside building range [${minFloor}, ${maxFloor}]`,
         );
       }
 
@@ -80,10 +80,19 @@ export class ElevatorController {
       return existingElevatorId;
     }
 
+    const eligibleSnapshots = this.getEligibleElevators(floor, direction).map(
+      (elevator) => elevator.getSnapshot(),
+    );
+    if (eligibleSnapshots.length === 0) {
+      throw new InvalidRequestError(
+        `No elevator serves hall call at floor ${floor} going '${direction}'`,
+      );
+    }
+
     const hallCall: HallCall = { type: 'HALL', floor, direction };
     const selectedId = this.schedulingStrategy.selectElevator(
       hallCall,
-      this.getElevators(),
+      eligibleSnapshots,
     );
 
     const elevator = this.getElevatorEntity(selectedId);
@@ -120,6 +129,41 @@ export class ElevatorController {
     }
 
     return elevator;
+  }
+
+  private getEligibleElevators(
+    floor: number,
+    direction: CallDirection,
+  ): Elevator[] {
+    const eligible: Elevator[] = [];
+    for (const elevator of this.elevators.values()) {
+      if (this.canServeHallCall(elevator, floor, direction)) {
+        eligible.push(elevator);
+      }
+    }
+
+    return eligible;
+  }
+
+  private canServeHallCall(
+    elevator: Elevator,
+    floor: number,
+    direction: CallDirection,
+  ): boolean {
+    const { minFloor, maxFloor } = elevator.floorRange;
+    if (floor < minFloor || floor > maxFloor) {
+      return false;
+    }
+
+    if (floor === maxFloor && direction === 'UP') {
+      return false;
+    }
+
+    if (floor === minFloor && direction === 'DOWN') {
+      return false;
+    }
+
+    return true;
   }
 
   private findAssignedElevatorForHallCall(

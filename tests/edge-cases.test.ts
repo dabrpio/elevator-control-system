@@ -437,7 +437,21 @@ describe('Invariants & Edge Cases', () => {
             new Elevator({
               id: 'E1',
               initialFloor: 0,
-              floorRange: { minFloor: 0, maxFloor: 5 },
+              floorRange: { minFloor: -1, maxFloor: 10 },
+            }),
+          ],
+        }),
+    ).toThrow(InvalidConfigurationError);
+
+    expect(
+      () =>
+        new ElevatorController({
+          floorRange: DEFAULT_FLOOR_RANGE,
+          elevators: [
+            new Elevator({
+              id: 'E1',
+              initialFloor: 0,
+              floorRange: { minFloor: 0, maxFloor: 11 },
             }),
           ],
         }),
@@ -463,6 +477,129 @@ describe('Invariants & Edge Cases', () => {
       currentFloor: 1,
       direction: 'UP',
       pendingRequests: [{ type: 'DESTINATION', floor: 3 }],
+    });
+  });
+
+  it('3.16 routes transfer-floor hall calls by shaft eligibility and enforces per-shaft destination bounds', () => {
+    const controller = new ElevatorController({
+      floorRange: { minFloor: 0, maxFloor: 20 },
+      elevators: [
+        new Elevator({
+          id: 'E1',
+          initialFloor: 9,
+          floorRange: { minFloor: 0, maxFloor: 10 },
+        }),
+        new Elevator({
+          id: 'E2',
+          initialFloor: 15,
+          floorRange: { minFloor: 10, maxFloor: 20 },
+        }),
+      ],
+    });
+
+    expect(controller.requestElevator(10, 'UP')).toBe('E2');
+    expect(controller.requestElevator(10, 'DOWN')).toBe('E1');
+    expect(() => controller.selectDestination('E1', 15)).toThrow(
+      InvalidFloorError,
+    );
+    expect(() => controller.selectDestination('E2', 5)).toThrow(
+      InvalidFloorError,
+    );
+
+    stepTimes(controller, 1);
+    expect(controller.getElevator('E1')).toEqual({
+      id: 'E1',
+      currentFloor: 10,
+      direction: 'IDLE',
+      pendingRequests: [],
+    });
+
+    stepTimes(controller, 4);
+    expect(controller.getElevator('E2')).toEqual({
+      id: 'E2',
+      currentFloor: 10,
+      direction: 'IDLE',
+      pendingRequests: [],
+    });
+  });
+
+  it('3.17 rejects unserviceable hall calls when no elevator shaft covers the floor or direction', () => {
+    const controller = new ElevatorController({
+      floorRange: DEFAULT_FLOOR_RANGE,
+      elevators: [
+        new Elevator({
+          id: 'E1',
+          initialFloor: 0,
+          floorRange: { minFloor: 0, maxFloor: 5 },
+        }),
+      ],
+    });
+
+    expect(() => controller.requestElevator(8, 'DOWN')).toThrow(
+      InvalidRequestError,
+    );
+    expect(() => controller.requestElevator(5, 'UP')).toThrow(
+      InvalidRequestError,
+    );
+
+    expect(controller.getElevator('E1')).toEqual({
+      id: 'E1',
+      currentFloor: 0,
+      direction: 'IDLE',
+      pendingRequests: [],
+    });
+  });
+
+  it('3.18 completes a multi-zone passenger journey across a transfer floor', () => {
+    const controller = new ElevatorController({
+      floorRange: { minFloor: 0, maxFloor: 20 },
+      elevators: [
+        new Elevator({
+          id: 'E1',
+          initialFloor: 0,
+          floorRange: { minFloor: 0, maxFloor: 10 },
+        }),
+        new Elevator({
+          id: 'E2',
+          initialFloor: 15,
+          floorRange: { minFloor: 10, maxFloor: 20 },
+        }),
+      ],
+    });
+
+    controller.selectDestination('E1', 10);
+    stepTimes(controller, 10);
+    expect(controller.getElevator('E1')).toEqual({
+      id: 'E1',
+      currentFloor: 10,
+      direction: 'IDLE',
+      pendingRequests: [],
+    });
+
+    const assignedId = controller.requestElevator(10, 'UP');
+    expect(assignedId).toBe('E2');
+
+    stepTimes(controller, 5);
+    expect(controller.getElevator('E2')).toEqual({
+      id: 'E2',
+      currentFloor: 10,
+      direction: 'IDLE',
+      pendingRequests: [],
+    });
+
+    controller.selectDestination('E2', 20);
+    stepTimes(controller, 10);
+    expect(controller.getElevator('E2')).toEqual({
+      id: 'E2',
+      currentFloor: 20,
+      direction: 'IDLE',
+      pendingRequests: [],
+    });
+    expect(controller.getElevator('E1')).toEqual({
+      id: 'E1',
+      currentFloor: 10,
+      direction: 'IDLE',
+      pendingRequests: [],
     });
   });
 

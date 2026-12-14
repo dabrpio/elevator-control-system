@@ -217,7 +217,7 @@ Verifies domain invariants, boundary conditions, deduplication, and defensive gu
 
 ### 3.14 Reject invalid configuration at construction
 
-- **Given** invalid setup inputs (`minFloor >= maxFloor`, empty elevator array, duplicate elevator IDs, elevator starting outside its `FloorRange`, or an elevator whose `FloorRange` does not match the building `FloorRange`).
+- **Given** invalid setup inputs (`minFloor >= maxFloor`, empty elevator array, duplicate elevator IDs, elevator starting outside its `FloorRange`, or an elevator whose `FloorRange` extends outside the building `FloorRange`).
 - **When** `Elevator` or `ElevatorController` is instantiated.
 - **Then** `InvalidConfigurationError` is thrown.
 
@@ -226,3 +226,21 @@ Verifies domain invariants, boundary conditions, deduplication, and defensive gu
 - **Given** a snapshot captured via `const before = controller.getElevator('E1')` while `E1` is at floor `0` with `Destination(3)`.
 - **When** `controller.step()` runs.
 - **Then** `before.currentFloor` remains `0` and `before.pendingRequests` is unchanged, while a fresh `controller.getElevator('E1')` reflects floor `1`.
+
+### 3.16 Transfer-floor hall-call routing & per-shaft destination bounds (zoned shafts)
+
+- **Given** a building with floors `0..20`, low-rise elevator `E1` (`0..10`) idle at floor `9`, and high-rise elevator `E2` (`10..20`) idle at floor `15`.
+- **When** `requestElevator(10, 'UP')` and `requestElevator(10, 'DOWN')` are called, out-of-zone destinations `selectDestination('E1', 15)` and `selectDestination('E2', 5)` are attempted, and `step()` runs `5` times.
+- **Then** `(10, UP)` is assigned to `E2` (even though `E1` is closer, because `E1` terminates at floor `10`), `(10, DOWN)` is assigned to `E1`, both out-of-zone destination calls throw `InvalidFloorError`, `E1` arrives at floor `10` on step `1`, and `E2` arrives at floor `10` on step `5`.
+
+### 3.17 Reject unserviceable hall calls in partial-zone buildings
+
+- **Given** a building with floors `0..10` and a single low-rise elevator `E1` (`0..5`) idle at floor `0`.
+- **When** `requestElevator(8, 'DOWN')` or `requestElevator(5, 'UP')` is called.
+- **Then** `InvalidRequestError` is thrown and `E1` remains `'IDLE'` at floor `0` with no pending requests.
+
+### 3.18 Multi-zone passenger journey across a transfer floor
+
+- **Given** a building with floors `0..20`, low-rise elevator `E1` (`0..10`) idle at floor `0`, and high-rise elevator `E2` (`10..20`) idle at floor `15`.
+- **When** a passenger enters `E1` at floor `0`, selects `Destination(10)` and steps `10` times, calls `requestElevator(10, 'UP')` and steps `5` times, then enters `E2`, selects `Destination(20)`, and steps `10` times.
+- **Then** `E1` delivers the passenger to transfer floor `10` and becomes `'IDLE'`, `requestElevator(10, 'UP')` assigns `E2` (even though `E1` is idle at floor `10`), `E2` arrives at floor `10` on step `5`, and `E2` delivers the passenger to floor `20` and becomes `'IDLE'`.

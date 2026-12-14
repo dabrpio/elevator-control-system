@@ -106,8 +106,8 @@ export interface ElevatorSnapshot {
 
 - **`ElevatorController`**: Building-level coordinator and primary API facade.
   - Constructed via `new ElevatorController({ floorRange, elevators, schedulingStrategy? })` (`schedulingStrategy` defaults to `DirectionalProximityStrategy`).
-  - Owns the building `FloorRange`, registered `Elevator` instances (by unique `id`), and an injected `ElevatorSchedulingStrategy`. In v1, validates at construction that each elevator's `floorRange` matches the building's `floorRange`.
-  - `requestElevator(floor, direction): string` — validates floor/direction bounds, deduplicates active building-wide hall calls, selects an elevator via `ElevatorSchedulingStrategy`, assigns the `HallCall`, and returns the assigned elevator ID.
+  - Owns the building `FloorRange`, registered `Elevator` instances (by unique `id`), and an injected `ElevatorSchedulingStrategy`. Validates at construction that each elevator's `floorRange` lies within the building's `floorRange` (supporting zoned/express shafts).
+  - `requestElevator(floor, direction): string` — validates floor/direction bounds, deduplicates active building-wide hall calls, filters to elevators whose `floorRange` can legally serve `(floor, direction)` (throwing `InvalidRequestError` if none are eligible), selects an elevator via `ElevatorSchedulingStrategy`, assigns the `HallCall`, and returns the assigned elevator ID.
   - `selectDestination(elevatorId, floor): void` — validates elevator ID and floor bounds, then delegates to `elevator.addDestination(floor)`.
   - `step(): void` — advances all elevators by one tick in registration order.
   - `getElevators()` / `getElevator(id)` — exposes immutable `ElevatorSnapshot` views of current state.
@@ -224,7 +224,7 @@ export interface RouteStrategy {
 ## 6. Invariants & Edge Cases
 
 - **Floor ranges:** Supports any integer range with `minFloor < maxFloor`, including negative basement floors (e.g., `-2..10`).
-- **Validation:** Out-of-range or non-integer floors, invalid boundary calls (`UP` at `maxFloor`, `DOWN` at `minFloor`), unknown `elevatorId`, empty elevator lists, duplicate IDs, mismatched elevator/building `FloorRange` (v1), and invalid ranges throw explicit domain errors (`InvalidFloorError`, `InvalidRequestError`, `ElevatorNotFoundError`, `InvalidConfigurationError`).
+- **Validation:** Out-of-range or non-integer floors, invalid boundary calls (`UP` at `maxFloor`, `DOWN` at `minFloor`), unserviceable zoned hall calls (no shaft covering `(floor, direction)`), unknown `elevatorId`, empty elevator lists, duplicate IDs, elevator `FloorRange` extending outside the building `FloorRange`, and invalid ranges throw explicit domain errors (`InvalidFloorError`, `InvalidRequestError`, `ElevatorNotFoundError`, `InvalidConfigurationError`).
 - **Same-floor `UP` + `DOWN` calls:** Handled as two distinct `HallCall`s, independently scheduled and served by matching heading under LOOK.
 - **Deduplication:** Active hall calls deduplicate building-wide (returning the already-assigned elevator ID); destinations deduplicate per elevator.
 - **Current-floor requests:** Enqueued and served on the next `step()` without moving, keeping all fulfillment uniformly step-driven.
@@ -236,14 +236,14 @@ export interface RouteStrategy {
 
 Scenarios intentionally deferred from v1 and how the architecture accommodates them locally:
 
-- **Zoned / express elevators:** Because `ElevatorController` owns the building `FloorRange` and each `Elevator` exposes its own `readonly floorRange`, supporting per-shaft zones (e.g., `0..20` and `20..25` in a `0..25` building) only requires relaxing the controller's construction check to allow sub-ranges within the building range and filtering eligible cars in `requestElevator()` to those able to serve `(floor, direction)` before delegating to `ElevatorSchedulingStrategy`.
 - **Out-of-service elevator:** Add an orthogonal `OperationalStatus` (`'IN_SERVICE' | 'OUT_OF_SERVICE'`) field to `Elevator`, filter unavailable cars in `ElevatorController`, and re-dispatch unserved `HallCall`s without affecting in-car `DestinationRequest`s.
 - **Rush hour / lobby return:** Add a dedicated `ElevatorSchedulingStrategy` or idle-parking `RouteStrategy` biasing idle elevators toward the lobby floor.
 - **Badge-restricted floors:** Inject an authorization policy into `ElevatorController` evaluated during request validation without modifying routing or scheduling.
 
 ---
 
-## 8. Planned Layout & Verification
+
+## 8. Project Layout & Verification
 
 ```text
 src/
@@ -265,9 +265,13 @@ tests/
   single-elevator.test.ts
   multi-elevator-scheduling.test.ts
   edge-cases.test.ts
+examples/
+  demo.ts
 ```
 
-**Verification commands (once implemented):**
+**Verification commands:**
 
 - `pnpm typecheck` (`tsc --noEmit`)
 - `pnpm test` (`vitest run`)
+- `pnpm format:check` (`prettier --check .`)
+- `pnpm demo` (`tsx examples/demo.ts`)
